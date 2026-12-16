@@ -85,6 +85,12 @@ class LevelsController extends AppController
         $data['level_id'] = $level->id;
         $rate = $rates->patchEntity($rate, $data);
 
+        if ($rate->getErrors()) {
+            $this->Flash->error(__('Could not add the payment period. Please check the entered values.'));
+
+            return $this->redirect(['action' => 'edit', $level->id]);
+        }
+
         $from = $this->toDate($rate->valid_from);
         $to = $this->toDate($rate->valid_to);
         if ($from !== null && $to !== null && $from > $to) {
@@ -107,6 +113,61 @@ class LevelsController extends AppController
             $this->Flash->success(__('Payment period added.'));
         } else {
             $this->Flash->error(__('Could not add the payment period. Please fix the errors and try again.'));
+        }
+
+        return $this->redirect(['action' => 'edit', $level->id]);
+    }
+
+    /**
+     * Update a payment period.
+     *
+     * @param string|null $id Level id.
+     * @param string|null $rateId Period id.
+     * @return \Cake\Http\Response|null|void
+     */
+    public function editRate($id = null, $rateId = null)
+    {
+        $this->request->allowMethod(['post']);
+        $this->requireRole(['admin']);
+
+        $level = $this->Levels->get($id);
+        $rates = $this->Levels->LevelRates;
+        $rate = $rates->find()
+            ->where(['LevelRates.level_id' => $level->id, 'LevelRates.id' => $rateId])
+            ->firstOrFail();
+
+        $data = $this->request->getData();
+        $data = array_intersect_key($data, array_flip(['valid_from', 'valid_to', 'payment_amount']));
+        $rate = $rates->patchEntity($rate, $data);
+
+        if ($rate->getErrors()) {
+            $this->Flash->error(__('Could not update the payment period. Please check the entered values.'));
+
+            return $this->redirect(['action' => 'edit', $level->id]);
+        }
+
+        $from = $this->toDate($rate->valid_from);
+        $to = $this->toDate($rate->valid_to);
+        if ($from !== null && $to !== null && $from > $to) {
+            $this->Flash->error(__('The start date is after the end date.'));
+
+            return $this->redirect(['action' => 'edit', $level->id]);
+        }
+
+        $overlap = $rates->findOverlapping($level->id, $from, $to, (int)$rate->id)->first();
+        if ($overlap) {
+            $this->Flash->error(__(
+                'This period overlaps an existing one ({0}).',
+                $overlap->period_formatted
+            ));
+
+            return $this->redirect(['action' => 'edit', $level->id]);
+        }
+
+        if ($rates->save($rate)) {
+            $this->Flash->success(__('Payment period updated.'));
+        } else {
+            $this->Flash->error(__('Could not update the payment period. Please fix the errors and try again.'));
         }
 
         return $this->redirect(['action' => 'edit', $level->id]);

@@ -68,11 +68,12 @@ $this->assign('title', 'Edit Level');
                         <th>Valid to</th>
                         <th class="text-end">Amount</th>
                         <th class="text-end">Applies now</th>
-                        <th></th>
+                        <th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php foreach ($level->level_rates as $rate): ?>
+                    <?php $editRowId = 'payment-period-edit-' . $rate->id; ?>
                     <tr>
                         <td><?= $rate->valid_from ? h($rate->valid_from->format('d M Y')) : '<span class="text-muted">beginning</span>' ?></td>
                         <td><?= $rate->valid_to ? h($rate->valid_to->format('d M Y')) : '<span class="text-muted">open</span>' ?></td>
@@ -85,12 +86,73 @@ $this->assign('title', 'Edit Level');
                             <?php endif; ?>
                         </td>
                         <td class="text-end">
+                            <button
+                                type="button"
+                                class="btn btn-icon btn-outline-primary btn-sm"
+                                data-rate-edit-toggle="<?= h($editRowId) ?>"
+                                aria-controls="<?= h($editRowId) ?>"
+                                aria-expanded="false"
+                                title="Edit payment period"
+                                aria-label="Edit payment period"
+                            ><i class="fas fa-pen"></i></button>
                             <?= $this->Form->postLink('<i class="fas fa-trash"></i>', ['action' => 'deleteRate', $level->id, $rate->id], [
                                 'confirm' => __('Remove this payment period?'),
                                 'class' => 'btn btn-icon btn-outline-danger btn-sm',
                                 'escape' => false,
                                 'title' => 'Remove',
                             ]) ?>
+                        </td>
+                    </tr>
+                    <tr id="<?= h($editRowId) ?>" hidden>
+                        <td colspan="5">
+                            <?= $this->Form->create(null, ['url' => ['action' => 'editRate', $level->id, $rate->id]]) ?>
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-md-3">
+                                        <label for="rate-<?= h($rate->id) ?>-from">Valid from</label>
+                                        <?= $this->Form->control('valid_from', [
+                                            'type' => 'date',
+                                            'value' => $rate->valid_from ? $rate->valid_from->format('Y-m-d') : '',
+                                            'id' => 'rate-' . $rate->id . '-from',
+                                            'class' => 'form-control form-control-sm',
+                                            'label' => false,
+                                            'templates' => ['inputContainer' => '{{content}}'],
+                                        ]) ?>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label for="rate-<?= h($rate->id) ?>-to">Valid to</label>
+                                        <?= $this->Form->control('valid_to', [
+                                            'type' => 'date',
+                                            'value' => $rate->valid_to ? $rate->valid_to->format('Y-m-d') : '',
+                                            'id' => 'rate-' . $rate->id . '-to',
+                                            'class' => 'form-control form-control-sm',
+                                            'label' => false,
+                                            'templates' => ['inputContainer' => '{{content}}'],
+                                        ]) ?>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label for="rate-<?= h($rate->id) ?>-amount">Amount (Rs)</label>
+                                        <?= $this->Form->control('payment_amount', [
+                                            'type' => 'number',
+                                            'value' => $rate->payment_amount,
+                                            'step' => '0.01',
+                                            'min' => '0',
+                                            'class' => 'form-control form-control-sm',
+                                            'id' => 'rate-' . $rate->id . '-amount',
+                                            'label' => false,
+                                            'required' => true,
+                                            'templates' => ['inputContainer' => '{{content}}'],
+                                        ]) ?>
+                                    </div>
+                                    <div class="col-md-3 d-flex gap-2">
+                                        <?= $this->Form->button('<i class="fas fa-save me-1"></i>Save', [
+                                            'type' => 'submit',
+                                            'class' => 'btn btn-primary btn-sm',
+                                            'escapeTitle' => false,
+                                        ]) ?>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" data-rate-edit-cancel>Cancel</button>
+                                    </div>
+                                </div>
+                            <?= $this->Form->end() ?>
                         </td>
                     </tr>
                     <?php endforeach; ?>
@@ -125,8 +187,42 @@ $this->assign('title', 'Edit Level');
                                 'label' => false,
                                 'templates' => ['inputContainer' => '{{content}}'],
                             ]) ?>
-                            <div class="form-text">Leave empty to keep it open.</div>
+                            <div class="form-text">Leave empty to keep it open.                            </div>
                         </div>
+                        <?php $this->start('script'); ?>
+                        <script>
+                        (function () {
+                            document.querySelectorAll('[data-rate-edit-toggle]').forEach(function (button) {
+                                button.addEventListener('click', function () {
+                                    var row = document.getElementById(button.getAttribute('data-rate-edit-toggle'));
+                                    if (!row) {
+                                        return;
+                                    }
+                                    row.hidden = !row.hidden;
+                                    button.setAttribute('aria-expanded', row.hidden ? 'false' : 'true');
+                                });
+                            });
+
+                            document.querySelectorAll('[data-rate-edit-cancel]').forEach(function (button) {
+                                button.addEventListener('click', function () {
+                                    var row = button.closest('tr');
+                                    var displayRow = row ? row.previousElementSibling : null;
+                                    if (row) {
+                                        var form = row.querySelector('form');
+                                        if (form) {
+                                            form.reset();
+                                        }
+                                        row.hidden = true;
+                                    }
+                                    var toggle = displayRow ? displayRow.querySelector('[data-rate-edit-toggle]') : null;
+                                    if (toggle) {
+                                        toggle.setAttribute('aria-expanded', 'false');
+                                    }
+                                });
+                            });
+                        })();
+                        </script>
+                        <?php $this->end(); ?>
                         <div class="col-md-3">
                             <label>Amount (Rs)</label>
                             <?= $this->Form->control('payment_amount', [
